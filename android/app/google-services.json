@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "12422062632",
+    "project_id": "atree-notification-1750e",
+    "storage_bucket": "atree-notification-1750e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:12422062632:android:e162da50bea74dedef8b1d",
+        "android_client_info": {
+          "package_name": "com.example.project_artee"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAqRaaE_A-l21j9MPu-YeJNOYS0xn7Vc_I"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

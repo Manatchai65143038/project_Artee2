@@ -1,0 +1,46 @@
+name: project_artee
+description: "A new Flutter project."
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.7.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.4.0
+  firebase_core: ^3.6.0
+  firebase_messaging: ^15.1.5
+  qr_flutter: ^4.1.0
+  screenshot: ^3.0.0
+  share_plus: ^11.1.0
+  shared_preferences: ^2.5.3
+  flutter_dotenv: ^6.0.0
+  photo_view: ^0.15.0
+  fluttertoast: ^8.2.5
+  flutter_ringtone_player: ^4.0.0+4
+  cupertino_icons: ^1.0.8
+  cloud_firestore: ^5.6.11
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_launcher_icons: ^0.14.4
+  launcher_name: ^1.0.2
+  flutter_lints: ^5.0.0
+
+# ตั้งค่า launcher_name (วางเพียงครั้งเดียว)
+launcher_name:
+  name: "ArteeFood"
+
+# ตั้งค่า flutter_launcher_icons
+flutter_icons:
+  android: true
+  image_path: "assets/icon/app_icon.png"
+
+# block flutter เดียว
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/icon/app_icon.png
