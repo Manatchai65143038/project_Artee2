@@ -10,31 +10,148 @@ class CancelOrderPage extends StatefulWidget {
 
 class _CancelOrderPageState extends State<CancelOrderPage> {
   late Future<List<DetailOrder>> futureOrders;
+  List<DetailOrder> currentOrders = [];
   String? selectedType;
 
   @override
   void initState() {
     super.initState();
+    futureOrders = DetailOrderService.fetchDetailOrders();
     _loadOrders();
   }
 
-  void _loadOrders() {
-    futureOrders = DetailOrderService.fetchDetailOrders();
+  Future<void> _loadOrders() async {
+    try {
+      final orders = await futureOrders;
+      if (!mounted) return;
+      setState(() {
+        currentOrders = orders.where((o) => o.trackOrderID == 2).toList();
+      });
+    } catch (_) {}
   }
 
   Future<void> _cancelOrder(DetailOrder order) async {
-    // โค้ด cancelOrder เหมือนเดิม
-    // ... (ไม่เปลี่ยน)
+    TextEditingController descriptionController = TextEditingController();
+    List<String> cancelReasons = [
+      "ทำผิดเมนู",
+      "ลูกค้ายกเลิก",
+      "วัตถุดิบหมด",
+      "เหตุผลอื่น ๆ",
+    ];
+    List<String> selectedReasons = [];
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder:
+          (context) => StatefulBuilder(
+            builder: (context, setState) {
+              return AlertDialog(
+                title: const Text("ยกเลิกออเดอร์"),
+                content: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text("เลือกเหตุผลการยกเลิก:"),
+                      const SizedBox(height: 8),
+                      ...cancelReasons.map((reason) {
+                        return CheckboxListTile(
+                          value: selectedReasons.contains(reason),
+                          title: Text(reason),
+                          controlAffinity: ListTileControlAffinity.leading,
+                          onChanged: (checked) {
+                            setState(() {
+                              if (checked == true) {
+                                selectedReasons.add(reason);
+                              } else {
+                                selectedReasons.remove(reason);
+                              }
+                            });
+                          },
+                        );
+                      }).toList(),
+                      const Divider(),
+                      const Text("เหตุผลเพิ่มเติม:"),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: descriptionController,
+                        maxLines: 3,
+                        decoration: const InputDecoration(
+                          border: OutlineInputBorder(),
+                          hintText: "ระบุเหตุผลเพิ่มเติม...",
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(false),
+                    child: const Text("ยกเลิก"),
+                  ),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.red,
+                    ),
+                    onPressed: () => Navigator.of(context).pop(true),
+                    child: const Text("ตกลง"),
+                  ),
+                ],
+              );
+            },
+          ),
+    );
+
+    if (confirm != true) return;
+
+    final description = [
+      ...selectedReasons,
+      descriptionController.text.trim(),
+    ].where((e) => e.isNotEmpty).join(" | ");
+
+    if (description.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("กรุณากรอกเหตุผลการยกเลิก")));
+      return;
+    }
+
+    bool success = await DetailOrderService.cancelOrder(
+      detailNo: order.detailNo,
+      orderNo: order.orderNo,
+      description: description,
+      cancelBy: "พนักงาน",
+    );
+
+    if (!mounted) return;
+
+    if (success) {
+      setState(() {
+        currentOrders.removeWhere((o) => o.detailNo == order.detailNo);
+      });
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("ยกเลิกออเดอร์สำเร็จ")));
+    } else {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("ยกเลิกออเดอร์ไม่สำเร็จ")));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final menuTypes = currentOrders.map((o) => o.menuType).toSet().toList();
+    final filteredOrders =
+        selectedType == null
+            ? currentOrders
+            : currentOrders.where((o) => o.menuType == selectedType).toList();
+
     return Scaffold(
       backgroundColor: Colors.orange[50],
       appBar: AppBar(
         backgroundColor: Colors.deepOrange.shade700,
         title: const Text(
-          "ยกเลิกออเดอร์",
+          "จัดการออเดอร์",
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
@@ -43,206 +160,184 @@ class _CancelOrderPageState extends State<CancelOrderPage> {
           borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
         ),
       ),
-      body: FutureBuilder<List<DetailOrder>>(
-        future: futureOrders,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          } else if (snapshot.hasError) {
-            return Center(
-              child: Text("เกิดข้อผิดพลาดโหลดออเดอร์: ${snapshot.error}"),
-            );
-          } else if (!snapshot.hasData || snapshot.data!.isEmpty) {
-            return const Center(child: Text("ไม่มีออเดอร์"));
-          }
-
-          // กรองเฉพาะ trackOrderID = 2 (cancel/ready to cancel)
-          final currentOrders =
-              snapshot.data!.where((o) => o.trackOrderID == 2).toList();
-          final types = currentOrders.map((o) => o.menuType).toSet().toList();
-          final filteredOrders =
-              selectedType == null
-                  ? currentOrders
-                  : currentOrders
-                      .where((o) => o.menuType == selectedType)
-                      .toList();
-
-          return Column(
-            children: [
-              // Dropdown ฟิลเตอร์ประเภทอาหาร
-              if (types.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: DropdownButton<String>(
-                    isExpanded: true,
-                    hint: const Text("เลือกประเภทอาหาร"),
-                    value: selectedType,
-                    items: [
-                      const DropdownMenuItem(
-                        value: null,
-                        child: Text("ทั้งหมด"),
-                      ),
-                      ...types.map(
-                        (type) => DropdownMenuItem(
-                          value: type,
-                          child: Text(type ?? "-"),
+      body: Column(
+        children: [
+          if (menuTypes.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.all(8.0),
+              child: Card(
+                color: Colors.green[50],
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                elevation: 2,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String?>(
+                      isExpanded: true,
+                      hint: const Text(
+                        "เลือกประเภทอาหาร",
+                        style: TextStyle(
+                          color: Colors.green,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
-                    ],
-                    onChanged: (value) {
-                      setState(() {
-                        selectedType = value;
-                      });
-                    },
+                      value: selectedType,
+                      icon: const Icon(
+                        Icons.keyboard_arrow_down,
+                        color: Colors.green,
+                      ),
+                      dropdownColor: Colors.green[50],
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text("ทั้งหมด"),
+                        ),
+                        ...menuTypes.map(
+                          (type) => DropdownMenuItem<String?>(
+                            value: type,
+                            child: Text(
+                              type ?? "-",
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        setState(() {
+                          selectedType = value;
+                        });
+                      },
+                    ),
                   ),
                 ),
-
-              // ตารางออร์เดอร์
-              Expanded(
-                child:
-                    filteredOrders.isEmpty
-                        ? const Center(child: Text("ไม่มีออเดอร์"))
-                        : LayoutBuilder(
-                          builder: (context, constraints) {
-                            return SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  minWidth: constraints.maxWidth,
+              ),
+            ),
+          Expanded(
+            child:
+                filteredOrders.isEmpty
+                    ? const Center(child: Text("ไม่มีออเดอร์"))
+                    : LayoutBuilder(
+                      builder: (context, constraints) {
+                        return SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minWidth: constraints.maxWidth,
+                            ),
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.vertical,
+                              child: DataTable(
+                                headingRowColor: MaterialStateColor.resolveWith(
+                                  (states) => Colors.green[200]!,
                                 ),
-                                child: SingleChildScrollView(
-                                  scrollDirection: Axis.vertical,
-                                  child: DataTable(
-                                    headingRowColor:
-                                        MaterialStateColor.resolveWith(
-                                          (states) => Colors.green[200]!,
-                                        ),
-                                    columnSpacing: 12,
-                                    dataRowHeight: 70,
-                                    columns: const [
-                                      DataColumn(label: Text("ลำดับ")),
-                                      DataColumn(label: Text("เมนู")),
-                                      DataColumn(label: Text("ประเภท")),
-                                      DataColumn(label: Text("จำนวน")),
-                                      DataColumn(label: Text("โต๊ะ")),
-                                      DataColumn(label: Text("คำขอเพิ่มเติม")),
-                                      DataColumn(label: Text("สถานที่")),
-                                      DataColumn(label: Text("จัดการ")),
-                                    ],
-                                    rows:
-                                        filteredOrders.asMap().entries.map((
-                                          entry,
-                                        ) {
-                                          int index = entry.key;
-                                          DetailOrder order = entry.value;
-                                          return DataRow(
-                                            cells: [
-                                              DataCell(
-                                                Text((index + 1).toString()),
-                                              ),
-                                              DataCell(
-                                                Row(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  children: [
-                                                    ClipRRect(
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            6,
-                                                          ),
-                                                      child: Image.network(
-                                                        order.menuImage ?? "",
-                                                        width: 50,
-                                                        height: 50,
-                                                        fit: BoxFit.cover,
-                                                        errorBuilder:
-                                                            (
-                                                              context,
-                                                              error,
-                                                              stack,
-                                                            ) => const Icon(
+                                columnSpacing: 12,
+                                dataRowHeight: 70,
+                                columns: const [
+                                  DataColumn(label: Text("ลำดับ")),
+                                  DataColumn(label: Text("เมนู")),
+                                  DataColumn(label: Text("ประเภท")),
+                                  DataColumn(label: Text("จำนวน")),
+                                  DataColumn(label: Text("โต๊ะ")),
+                                  DataColumn(label: Text("คำขอเพิ่มเติม")),
+                                  DataColumn(label: Text("สถานที่")),
+                                  DataColumn(label: Text("จัดการ")),
+                                ],
+                                rows:
+                                    filteredOrders.map((order) {
+                                      return DataRow(
+                                        cells: [
+                                          DataCell(
+                                            Text(order.detailNo.toString()),
+                                          ),
+                                          DataCell(
+                                            Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                ClipRRect(
+                                                  borderRadius:
+                                                      BorderRadius.circular(6),
+                                                  child: Image.network(
+                                                    order.menuImage ?? "",
+                                                    width: 50,
+                                                    height: 50,
+                                                    fit: BoxFit.cover,
+                                                    errorBuilder:
+                                                        (_, __, ___) =>
+                                                            const Icon(
                                                               Icons.fastfood,
                                                             ),
-                                                      ),
-                                                    ),
-                                                    const SizedBox(width: 8),
-                                                    Flexible(
-                                                      child: Text(
-                                                        order.menuName ?? "",
-                                                        overflow:
-                                                            TextOverflow
-                                                                .ellipsis,
-                                                        style: const TextStyle(
-                                                          fontWeight:
-                                                              FontWeight.w600,
-                                                          color:
-                                                              Colors.deepOrange,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ],
+                                                  ),
                                                 ),
-                                              ),
-                                              DataCell(
-                                                Text(order.menuType ?? ""),
-                                              ),
-                                              DataCell(
-                                                Text(order.amount.toString()),
-                                              ),
-                                              DataCell(
-                                                Text(order.tableNo.toString()),
-                                              ),
-                                              DataCell(
-                                                SizedBox(
-                                                  width: 200,
+                                                const SizedBox(width: 8),
+                                                Flexible(
                                                   child: Text(
-                                                    order.description ?? "",
+                                                    order.menuName ?? "",
                                                     overflow:
                                                         TextOverflow.ellipsis,
-                                                    maxLines: 2,
-                                                  ),
-                                                ),
-                                              ),
-                                              DataCell(Text(order.place ?? "")),
-                                              DataCell(
-                                                ElevatedButton.icon(
-                                                  icon: const Icon(
-                                                    Icons.cancel,
-                                                    size: 18,
-                                                  ),
-                                                  label: const Text(
-                                                    "ยกเลิก",
-                                                    style: TextStyle(
-                                                      color: Colors.white,
+                                                    style: const TextStyle(
                                                       fontWeight:
-                                                          FontWeight.bold,
+                                                          FontWeight.w600,
+                                                      color: Colors.deepOrange,
                                                     ),
                                                   ),
-                                                  style: ElevatedButton.styleFrom(
-                                                    backgroundColor: Colors.red,
-                                                    padding:
-                                                        const EdgeInsets.symmetric(
-                                                          horizontal: 12,
-                                                          vertical: 8,
-                                                        ),
-                                                  ),
-                                                  onPressed:
-                                                      () => _cancelOrder(order),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          DataCell(Text(order.menuType ?? "")),
+                                          DataCell(
+                                            Text(order.amount.toString()),
+                                          ),
+                                          DataCell(
+                                            Text(order.tableNo.toString()),
+                                          ),
+                                          DataCell(
+                                            Text(order.description ?? ""),
+                                          ),
+                                          DataCell(Text(order.place ?? "")),
+                                          DataCell(
+                                            ElevatedButton.icon(
+                                              icon: const Icon(
+                                                Icons.cancel,
+                                                size: 18,
+                                              ),
+                                              label: const Text(
+                                                "ยกเลิก",
+                                                style: TextStyle(
+                                                  color: Colors.white,
+                                                  fontWeight: FontWeight.bold,
                                                 ),
                                               ),
-                                            ],
-                                          );
-                                        }).toList(),
-                                  ),
-                                ),
+                                              style: ElevatedButton.styleFrom(
+                                                backgroundColor: Colors.red,
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 12,
+                                                      vertical: 8,
+                                                    ),
+                                              ),
+                                              onPressed:
+                                                  () => _cancelOrder(order),
+                                            ),
+                                          ),
+                                        ],
+                                      );
+                                    }).toList(),
                               ),
-                            );
-                          },
-                        ),
-              ),
-            ],
-          );
-        },
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+          ),
+        ],
       ),
     );
   }

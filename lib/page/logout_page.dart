@@ -142,8 +142,13 @@ class _LogoutPageState extends State<LogoutPage> {
           style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
         ),
         centerTitle: true,
-        backgroundColor: Colors.deepOrange,
-        elevation: 4,
+        elevation: 6, // เพิ่มความลึกให้ shadow
+        backgroundColor: Colors.deepOrange.shade700,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            bottom: Radius.circular(20), // โค้งด้านล่างของ AppBar
+          ),
+        ),
       ),
       body:
           loading
