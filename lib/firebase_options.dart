@@ -59,5 +59,4 @@ class DefaultFirebaseOptions {
     projectId: 'atree-notification-1750e',
     storageBucket: 'atree-notification-1750e.firebasestorage.app',
   );
-
 }
