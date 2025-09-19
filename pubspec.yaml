@@ -32,7 +32,7 @@ dev_dependencies:
 
 # ตั้งค่า launcher_name (วางเพียงครั้งเดียว)
 launcher_name:
-  name: "ArteeFood"
+  name: "Atree Kitchen"
 
 # ตั้งค่า flutter_launcher_icons
 flutter_icons:
