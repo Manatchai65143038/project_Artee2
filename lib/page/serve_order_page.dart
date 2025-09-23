@@ -60,7 +60,7 @@ class _ServeOrderPageState extends State<ServeOrderPage> {
       appBar: AppBar(
         backgroundColor: Colors.deepOrange.shade700,
         title: const Text(
-          "เสริฟ์อาหาร",
+          "เสิรฟ์อาหาร",
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
         centerTitle: true,

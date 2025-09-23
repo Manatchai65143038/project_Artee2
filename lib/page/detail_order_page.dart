@@ -250,7 +250,7 @@ class _DetailOrderPageState extends State<DetailOrderPage> {
                                                         Icons.restaurant,
                                                       ),
                                                       label: const Text(
-                                                        "รับออร์เดอร์",
+                                                        "รับออเดอร์",
                                                         style: TextStyle(
                                                           color: Colors.white,
                                                           fontWeight:

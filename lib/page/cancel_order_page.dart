@@ -151,7 +151,7 @@ class _CancelOrderPageState extends State<CancelOrderPage> {
       appBar: AppBar(
         backgroundColor: Colors.deepOrange.shade700,
         title: const Text(
-          "จัดการออเดอร์",
+          "จัดการยกเลิกออเดอร์",
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
